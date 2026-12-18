@@ -1155,3 +1155,91 @@ func TestBuildFieldTypeOverride(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildNestedRequiredFieldTags(t *testing.T) {
+	cases := map[string]struct {
+		reason       string
+		cfg          *config.Resource
+		wantForProv  string
+		wantNested   string
+		nestedLookup string
+	}{
+		"NestedRequiredFieldKeepsOmitEmpty": {
+			reason: "A Terraform-required field nested in a list block is Optional in the CRD because it is also an initProvider field. Its json tag must keep omitempty so that an unset value is not serialized as an explicit null, which the API server rejects on server-side apply with \"must be of type string\".",
+			cfg: func() *config.Resource {
+				r := config.DefaultResource("test_resource", &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"trigger": {
+							Type:     schema.TypeString,
+							Required: true,
+						},
+						"actions": {
+							Type:     schema.TypeList,
+							Required: true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"id": {
+										Type:     schema.TypeString,
+										Required: true,
+									},
+									"display_name": {
+										Type:     schema.TypeString,
+										Required: true,
+									},
+								},
+							},
+						},
+					},
+				}, nil, nil)
+				r.Kind = ""
+				return r
+			}(),
+			wantForProv:  `type example.Parameters struct{Actions []example.ActionsParameters "json:\"actions,omitempty\" tf:\"actions,omitempty\""; Trigger *string "json:\"trigger,omitempty\" tf:\"trigger,omitempty\""}`,
+			nestedLookup: "ActionsParameters",
+			wantNested:   `type example.ActionsParameters struct{DisplayName *string "json:\"displayName,omitempty\" tf:\"display_name,omitempty\""; ID *string "json:\"id,omitempty\" tf:\"id,omitempty\""}`,
+		},
+		"RequiredIdentifierStillOmitsOmitEmpty": {
+			reason: "A required identifier field is genuinely required in the CRD schema and must keep the no-omitempty json tag.",
+			cfg: func() *config.Resource {
+				r := config.DefaultResource("test_resource", &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"name": {
+							Type:     schema.TypeString,
+							Required: true,
+						},
+					},
+				}, nil, nil)
+				r.Kind = ""
+				r.ExternalName = config.TemplatedStringAsIdentifier("name", "{{ .parameters.name }}")
+				return r
+			}(),
+			wantForProv: `type example.Parameters struct{Name *string "json:\"name\" tf:\"name,omitempty\""}`,
+		},
+	}
+	for n, tc := range cases {
+		t.Run(n, func(t *testing.T) {
+			pkg := types.NewPackage("example", "")
+			builder := NewBuilder(pkg, CRDScopeCluster)
+			g, err := builder.Build(tc.cfg)
+			if err != nil {
+				t.Fatalf("%s\nBuild(...): unexpected error: %v", tc.reason, err)
+			}
+			if diff := cmp.Diff(tc.wantForProv, g.ForProviderType.Obj().String()); diff != "" {
+				t.Errorf("%s\nBuild(...): -want forProvider, +got forProvider:\n%s", tc.reason, diff)
+			}
+			if tc.nestedLookup != "" {
+				obj := pkg.Scope().Lookup(tc.nestedLookup)
+				if obj == nil {
+					t.Fatalf("%s\nBuild(...): nested type %q not found in package scope", tc.reason, tc.nestedLookup)
+				}
+				named, ok := obj.Type().(*types.Named)
+				if !ok {
+					t.Fatalf("%s\nBuild(...): %q is not a named type", tc.reason, tc.nestedLookup)
+				}
+				if diff := cmp.Diff(tc.wantNested, named.Obj().String()); diff != "" {
+					t.Errorf("%s\nBuild(...): -want %s, +got %s:\n%s", tc.reason, tc.nestedLookup, tc.nestedLookup, diff)
+				}
+			}
+		})
+	}
+}
