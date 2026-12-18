@@ -23,6 +23,7 @@ func TestLateInitialize(t *testing.T) {
 	testStringObservedField := "test-string-observedField"
 	testInt64ObservedField := 1
 	testStringEmpty := ""
+	testBoolTrue := true
 
 	type nestedStruct1 struct {
 		F1 *string
@@ -66,6 +67,18 @@ func TestLateInitialize(t *testing.T) {
 	type nestedStruct10 struct {
 		F1 *string
 		F2 *nestedStruct1
+	}
+
+	// disableBlock models a Terraform SDKv2 "disable" block element, where
+	// the provider writes only the disable attribute and the SDK zero-pads
+	// the remaining attributes in the state.
+	type disableBlock struct {
+		Disable *bool   `json:"disable,omitempty"`
+		Type    *string `json:"type,omitempty"`
+	}
+
+	type nestedStruct11 struct {
+		F1 []disableBlock `json:"f_1,omitempty"`
 	}
 
 	tests := map[string]struct {
@@ -478,7 +491,7 @@ func TestLateInitialize(t *testing.T) {
 			wantModified: false,
 			wantCRObject: &nestedStruct4{},
 		},
-		"TestIncludeZeroValuePtrElem": {
+		"TestSkipOmitemptyTaggedPtrElem": {
 			args: args{
 				desiredObject: &nestedStruct4{},
 				observedObject: &nestedStruct4{
@@ -486,9 +499,29 @@ func TestLateInitialize(t *testing.T) {
 				},
 				opts: []GenericLateInitializerOption{WithZeroValueJSONOmitEmptyFilter(CNameWildcard)},
 			},
+			wantModified: false,
+			wantCRObject: &nestedStruct4{},
+		},
+		"TestSkipZeroValuePtrElemInSliceOfStructs": {
+			// models Terraform SDKv2 "disable" blocks, e.g. auth0
+			// resource server token_encryption: the provider writes a
+			// {disable: true} element to the state and the SDK zero-pads
+			// the remaining attributes, which must not be late-initialized
+			// into the spec as explicit empty values
+			args: args{
+				desiredObject: &nestedStruct11{},
+				observedObject: &nestedStruct11{
+					F1: []disableBlock{
+						{Disable: &testBoolTrue, Type: &testStringEmpty},
+					},
+				},
+				opts: []GenericLateInitializerOption{WithZeroValueJSONOmitEmptyFilter(CNameWildcard)},
+			},
 			wantModified: true,
-			wantCRObject: &nestedStruct4{
-				F1: &testStringEmpty,
+			wantCRObject: &nestedStruct11{
+				F1: []disableBlock{
+					{Disable: &testBoolTrue},
+				},
 			},
 		},
 		"TestSkipNilPtrElem": {

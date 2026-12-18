@@ -134,6 +134,13 @@ func zeroValueJSONOmitEmptyFilter(cName string) ValueFilter {
 			return true
 		case (k == reflect.Slice || k == reflect.Map) && v.Len() == 0:
 			return true
+		case k == reflect.Pointer && v.Elem().IsZero():
+			// Terraform SDKv2 state cannot distinguish an unset attribute
+			// from one explicitly set to its zero value, it pads both as
+			// "" / false / 0. Materializing such padding into the spec
+			// asserts a configuration the user never made and can break
+			// providers that validate zero values, so skip it.
+			return true
 		default:
 			return false
 		}
