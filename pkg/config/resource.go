@@ -1296,4 +1296,14 @@ type SchemaElementOption struct {
 	// InitProviderOverrides is set to override the generated InitProvider field
 	// corresponding to a schema element.
 	InitProviderOverrides *InitProviderOverrides
+	// KubebuilderOptions overrides the generated kubebuilder validation
+	// markers, e.g. to carry a closed value set as an
+	// +kubebuilder:validation:Enum marker for the forProvider and its
+	// initProvider counterpart. Terraform schema validation is not read by
+	// the code generator, so providers supply such constraints explicitly,
+	// typically for attributes where the external API rejects values the
+	// Terraform schema tolerates. The generated observation (status) fields
+	// are never constrained, so that values reported by the external API
+	// always fit in the status.
+	KubebuilderOptions *kubebuilder.Options
 }
