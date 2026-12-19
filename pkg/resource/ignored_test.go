@@ -287,6 +287,40 @@ func TestGetIgnoredFields(t *testing.T) {
 				ignored: []string{"array[0].deepArray[0].singleField"},
 			},
 		},
+		"ExplicitNullForProviderMap": {
+			reason: "An explicit null in forProvider must be ignored like an absent key",
+			args: args{
+				initProvider: map[string]any{
+					"map": map[string]any{
+						"key": "bob",
+					},
+				},
+				forProvider: map[string]any{
+					"map": nil,
+				},
+			},
+			want: want{
+				ignored: []string{"map"},
+			},
+		},
+		"ExplicitNullForProviderArrayElement": {
+			reason: "An explicit null element of a forProvider array must be ignored like an absent element",
+			args: args{
+				initProvider: map[string]any{
+					"array": []any{
+						map[string]any{
+							"singleField": "bob",
+						},
+					},
+				},
+				forProvider: map[string]any{
+					"array": []any{nil},
+				},
+			},
+			want: want{
+				ignored: []string{"array[0]"},
+			},
+		},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

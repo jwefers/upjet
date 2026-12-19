@@ -27,7 +27,9 @@ func getIgnoredFieldsMap(format string, forProvider, initProvider map[string]any
 			continue
 		}
 
-		if _, ok := forProvider[k]; !ok {
+		// A nil value in forProvider is an explicit null, which Terraform
+		// reads the same way as an absent key: not configured.
+		if fpv, ok := forProvider[k]; !ok || fpv == nil {
 			ignored = append(ignored, fmt.Sprintf(format, k))
 		} else {
 			// both are the same type so we dont need to check for forProvider type
@@ -51,7 +53,7 @@ func getIgnoredFieldsArray(format string, forProvider, initProvider []any) []str
 	for i := range initProvider {
 		// Construct the full field path with array index and prefix.
 		fieldPath := fmt.Sprintf("%s.%d", format, i)
-		if i < len(forProvider) {
+		if i < len(forProvider) && forProvider[i] != nil {
 			if _, ok := initProvider[i].(map[string]any); ok {
 				ignored = append(ignored, getIgnoredFieldsMap(fieldPath+".%s", forProvider[i].(map[string]any), initProvider[i].(map[string]any))...)
 			}
