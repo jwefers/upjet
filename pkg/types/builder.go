@@ -426,10 +426,16 @@ func (r *resource) addParameterField(f *Field, field *types.Var) {
 	}
 
 	// Note(lsviben): Only fields which are not also initProvider fields should have a required kubebuilder comment.
-	f.Comment.KubebuilderOptions.Required = ptr.To(requiredBySchema && !f.isInit())
+	requiredInCRD := requiredBySchema && !f.isInit()
+	f.Comment.KubebuilderOptions.Required = ptr.To(requiredInCRD)
 
-	// For removing omitempty tag from json tag, we are just checking if the field is required by the schema.
-	if requiredBySchema {
+	// For removing omitempty tag from json tag, we are only checking if the
+	// field is required in the CRD schema, i.e. it also gets the required
+	// kubebuilder marker. A field that is required by the Terraform schema but
+	// Optional in the CRD, e.g. a nested required field, would otherwise
+	// serialize its unset value as an explicit null, which the API server
+	// rejects on server-side apply with "must be of type string".
+	if requiredInCRD {
 		// Required fields should not have omitempty tag in json tag.
 		r.paramTags = append(r.paramTags, fmt.Sprintf("%s %s", f.JSONTag.NoOmit(), f.TFTag))
 	} else {
