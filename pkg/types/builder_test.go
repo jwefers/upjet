@@ -389,7 +389,7 @@ func TestBuild(t *testing.T) {
 				},
 			},
 			want: want{
-				forProvider: `type example.Parameters struct{List []*string "json:\"list,omitempty\" tf:\"list,omitempty\""; ResourceIn map[string]example.ResourceInParameters "json:\"resourceIn,omitempty\" tf:\"resource_in,omitempty\""}`,
+				forProvider: `type example.Parameters struct{List []*string "json:\"list,omitempty\" tf:\"list\""; ResourceIn map[string]example.ResourceInParameters "json:\"resourceIn,omitempty\" tf:\"resource_in\""}`,
 				atProvider:  `type example.Observation struct{List []*string "json:\"list,omitempty\" tf:\"list,omitempty\""; ResourceIn map[string]example.ResourceInParameters "json:\"resourceIn,omitempty\" tf:\"resource_in,omitempty\""; ResourceOut map[string]example.ResourceOutObservation "json:\"resourceOut,omitempty\" tf:\"resource_out,omitempty\""}`,
 				validationRules: `
 // +kubebuilder:validation:XValidation:rule="!('*' in self.managementPolicies || 'Create' in self.managementPolicies || 'Update' in self.managementPolicies) || has(self.forProvider.list) || (has(self.initProvider) && has(self.initProvider.list))",message="spec.forProvider.list is a required parameter"
@@ -596,7 +596,7 @@ func TestBuild(t *testing.T) {
 				},
 			},
 			want: want{
-				forProvider: `type example.Parameters struct{List []*string "json:\"list,omitempty\" tf:\"list,omitempty\""; ResourceIn map[string]example.ResourceInParameters "json:\"resourceIn,omitempty\" tf:\"resource_in,omitempty\""}`,
+				forProvider: `type example.Parameters struct{List []*string "json:\"list,omitempty\" tf:\"list\""; ResourceIn map[string]example.ResourceInParameters "json:\"resourceIn,omitempty\" tf:\"resource_in\""}`,
 				atProvider:  `type example.Observation struct{List []*string "json:\"list,omitempty\" tf:\"list,omitempty\""; ResourceIn map[string]example.ResourceInParameters "json:\"resourceIn,omitempty\" tf:\"resource_in,omitempty\""; ResourceOut map[string]example.ResourceOutObservation "json:\"resourceOut,omitempty\" tf:\"resource_out,omitempty\""}`,
 				validationRules: `
 // +kubebuilder:validation:XValidation:rule="!('*' in self.managementPolicies || 'Create' in self.managementPolicies || 'Update' in self.managementPolicies) || has(self.forProvider.list) || (has(self.initProvider) && has(self.initProvider.list))",message="spec.forProvider.list is a required parameter"
@@ -751,7 +751,7 @@ func TestBuild(t *testing.T) {
 				},
 			},
 			want: want{
-				forProvider: `type example.Parameters struct{Metadata map[string]map[string]string "json:\"metadata,omitempty\" tf:\"metadata,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+				forProvider: `type example.Parameters struct{Metadata map[string]map[string]string "json:\"metadata,omitempty\" tf:\"metadata\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
 				atProvider:  `type example.Observation struct{Metadata map[string]map[string]string "json:\"metadata,omitempty\" tf:\"metadata,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
 				validationRules: `
 // +kubebuilder:validation:XValidation:rule="!('*' in self.managementPolicies || 'Create' in self.managementPolicies || 'Update' in self.managementPolicies) || has(self.forProvider.metadata) || (has(self.initProvider) && has(self.initProvider.metadata))",message="spec.forProvider.metadata is a required parameter"
@@ -778,7 +778,7 @@ func TestBuild(t *testing.T) {
 				},
 			},
 			want: want{
-				forProvider: `type example.Parameters struct{Methods []map[string]string "json:\"methods,omitempty\" tf:\"methods,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+				forProvider: `type example.Parameters struct{Methods []map[string]string "json:\"methods,omitempty\" tf:\"methods\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
 				atProvider:  `type example.Observation struct{Methods []map[string]string "json:\"methods,omitempty\" tf:\"methods,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
 				validationRules: `
 // +kubebuilder:validation:XValidation:rule="!('*' in self.managementPolicies || 'Create' in self.managementPolicies || 'Update' in self.managementPolicies) || has(self.forProvider.methods) || (has(self.initProvider) && has(self.initProvider.methods))",message="spec.forProvider.methods is a required parameter"
@@ -805,7 +805,7 @@ func TestBuild(t *testing.T) {
 				},
 			},
 			want: want{
-				forProvider: `type example.Parameters struct{Methods []map[string]string "json:\"methods,omitempty\" tf:\"methods,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+				forProvider: `type example.Parameters struct{Methods []map[string]string "json:\"methods,omitempty\" tf:\"methods\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
 				atProvider:  `type example.Observation struct{Methods []map[string]string "json:\"methods,omitempty\" tf:\"methods,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
 				validationRules: `
 // +kubebuilder:validation:XValidation:rule="!('*' in self.managementPolicies || 'Create' in self.managementPolicies || 'Update' in self.managementPolicies) || has(self.forProvider.methods) || (has(self.initProvider) && has(self.initProvider.methods))",message="spec.forProvider.methods is a required parameter"
@@ -846,7 +846,7 @@ func TestBuild(t *testing.T) {
 				},
 			},
 			want: want{
-				forProvider: `type example.Parameters struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""; Verification []example.VerificationParameters "json:\"verification,omitempty\" tf:\"verification,omitempty\""}`,
+				forProvider: `type example.Parameters struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""; Verification []example.VerificationParameters "json:\"verification,omitempty\" tf:\"verification\""}`,
 				atProvider:  `type example.Observation struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""; Verification []example.VerificationObservation "json:\"verification,omitempty\" tf:\"verification,omitempty\""}`,
 				validationRules: `
 // +kubebuilder:validation:XValidation:rule="!('*' in self.managementPolicies || 'Create' in self.managementPolicies || 'Update' in self.managementPolicies) || has(self.forProvider.name) || (has(self.initProvider) && has(self.initProvider.name))",message="spec.forProvider.name is a required parameter"
@@ -873,7 +873,7 @@ func TestBuild(t *testing.T) {
 				},
 			},
 			want: want{
-				forProvider: `type example.Parameters struct{Data map[string][]string "json:\"data,omitempty\" tf:\"data,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+				forProvider: `type example.Parameters struct{Data map[string][]string "json:\"data,omitempty\" tf:\"data\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
 				atProvider:  `type example.Observation struct{Data map[string][]string "json:\"data,omitempty\" tf:\"data,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
 				validationRules: `
 // +kubebuilder:validation:XValidation:rule="!('*' in self.managementPolicies || 'Create' in self.managementPolicies || 'Update' in self.managementPolicies) || has(self.forProvider.data) || (has(self.initProvider) && has(self.initProvider.data))",message="spec.forProvider.data is a required parameter"
@@ -900,7 +900,7 @@ func TestBuild(t *testing.T) {
 				},
 			},
 			want: want{
-				forProvider: `type example.Parameters struct{Data map[string][]string "json:\"data,omitempty\" tf:\"data,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+				forProvider: `type example.Parameters struct{Data map[string][]string "json:\"data,omitempty\" tf:\"data\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
 				atProvider:  `type example.Observation struct{Data map[string][]string "json:\"data,omitempty\" tf:\"data,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
 				validationRules: `
 // +kubebuilder:validation:XValidation:rule="!('*' in self.managementPolicies || 'Create' in self.managementPolicies || 'Update' in self.managementPolicies) || has(self.forProvider.data) || (has(self.initProvider) && has(self.initProvider.data))",message="spec.forProvider.data is a required parameter"
@@ -983,7 +983,7 @@ func TestBuild(t *testing.T) {
 				},
 			},
 			want: want{
-				forProvider: `type example.Parameters struct{Rule []example.RuleParameters "json:\"rule,omitempty\" tf:\"rule,omitempty\""}`,
+				forProvider: `type example.Parameters struct{Rule []example.RuleParameters "json:\"rule,omitempty\" tf:\"rule\""}`,
 				atProvider:  `type example.Observation struct{Rule []example.RuleObservation "json:\"rule,omitempty\" tf:\"rule,omitempty\""}`,
 				commentChecks: map[string]func(t *testing.T, comments map[string]string){
 					"ParametersRuleHasSSAMarkers": func(t *testing.T, comments map[string]string) {
@@ -1103,6 +1103,63 @@ func TestBuildObservationOnlyField(t *testing.T) {
 	}
 }
 
+func TestBuildCollectionParameterTagsKeepEmpty(t *testing.T) {
+	c := &config.Resource{
+		TerraformResource: &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"description": {
+					Type:     schema.TypeString,
+					Optional: true,
+				},
+				"web_origins": {
+					Type:     schema.TypeList,
+					Optional: true,
+					Elem:     &schema.Schema{Type: schema.TypeString},
+				},
+				"grant_types": {
+					Type:     schema.TypeSet,
+					Optional: true,
+					Elem:     &schema.Schema{Type: schema.TypeString},
+				},
+				"client_metadata": {
+					Type:     schema.TypeMap,
+					Optional: true,
+					Elem:     schema.TypeString,
+				},
+				"signing_keys": {
+					Type:     schema.TypeList,
+					Computed: true,
+					Elem:     &schema.Schema{Type: schema.TypeString},
+				},
+			},
+		},
+	}
+	pkg := types.NewPackage("example", "")
+	g, err := NewBuilder(pkg, CRDScopeCluster).Build(c)
+	if err != nil {
+		t.Fatalf("Build(...): unexpected error: %v", err)
+	}
+	// Collection parameters must not omit empty values in the Terraform
+	// serialization tag: an empty list/set/map declared in the spec has to
+	// reach the Terraform configuration as [] / {} rather than as "not
+	// configured". Scalars keep omitempty, and json tags keep omitempty
+	// everywhere so that unset values are not serialized as explicit nulls.
+	const wantForProvider = `type example.Parameters struct{ClientMetadata map[string]string "json:\"clientMetadata,omitempty\" tf:\"client_metadata\""; Description *string "json:\"description,omitempty\" tf:\"description,omitempty\""; GrantTypes []*string "json:\"grantTypes,omitempty\" tf:\"grant_types\""; WebOrigins []*string "json:\"webOrigins,omitempty\" tf:\"web_origins\""}`
+	if diff := cmp.Diff(wantForProvider, g.ForProviderType.Obj().String()); diff != "" {
+		t.Errorf("Build(...): -want forProvider, +got forProvider:\n%s", diff)
+	}
+	const wantInitProvider = `type example.InitParameters struct{ClientMetadata map[string]string "json:\"clientMetadata,omitempty\" tf:\"client_metadata\""; Description *string "json:\"description,omitempty\" tf:\"description,omitempty\""; GrantTypes []*string "json:\"grantTypes,omitempty\" tf:\"grant_types\""; WebOrigins []*string "json:\"webOrigins,omitempty\" tf:\"web_origins\""}`
+	if diff := cmp.Diff(wantInitProvider, g.InitProviderType.Obj().String()); diff != "" {
+		t.Errorf("Build(...): -want initProvider, +got initProvider:\n%s", diff)
+	}
+	// Observation tags are unchanged: they serialize the observed Terraform
+	// state, not a configuration, and must keep omitting empty values.
+	const wantObservation = `type example.Observation struct{ClientMetadata map[string]string "json:\"clientMetadata,omitempty\" tf:\"client_metadata,omitempty\""; Description *string "json:\"description,omitempty\" tf:\"description,omitempty\""; GrantTypes []*string "json:\"grantTypes,omitempty\" tf:\"grant_types,omitempty\""; SigningKeys []*string "json:\"signingKeys,omitempty\" tf:\"signing_keys,omitempty\""; WebOrigins []*string "json:\"webOrigins,omitempty\" tf:\"web_origins,omitempty\""}`
+	if diff := cmp.Diff(wantObservation, g.AtProviderType.Obj().String()); diff != "" {
+		t.Errorf("Build(...): -want observation, +got observation:\n%s", diff)
+	}
+}
+
 func TestBuildFieldTypeOverride(t *testing.T) {
 	type want struct {
 		forProvider  string
@@ -1204,6 +1261,94 @@ func TestBuildFieldTypeOverride(t *testing.T) {
 			}
 			if diff := cmp.Diff(tc.want.observation, g.AtProviderType.Obj().String()); diff != "" {
 				t.Errorf("%s\nBuild(...): -want observation, +got observation:\n%s", tc.reason, diff)
+			}
+		})
+	}
+}
+
+func TestBuildNestedRequiredFieldTags(t *testing.T) {
+	cases := map[string]struct {
+		reason       string
+		cfg          *config.Resource
+		wantForProv  string
+		wantNested   string
+		nestedLookup string
+	}{
+		"NestedRequiredFieldKeepsOmitEmpty": {
+			reason: "A Terraform-required field nested in a list block is Optional in the CRD because it is also an initProvider field. Its json tag must keep omitempty so that an unset value is not serialized as an explicit null, which the API server rejects on server-side apply with \"must be of type string\".",
+			cfg: func() *config.Resource {
+				r := config.DefaultResource("test_resource", &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"trigger": {
+							Type:     schema.TypeString,
+							Required: true,
+						},
+						"actions": {
+							Type:     schema.TypeList,
+							Required: true,
+							Elem: &schema.Resource{
+								Schema: map[string]*schema.Schema{
+									"id": {
+										Type:     schema.TypeString,
+										Required: true,
+									},
+									"display_name": {
+										Type:     schema.TypeString,
+										Required: true,
+									},
+								},
+							},
+						},
+					},
+				}, nil, nil)
+				r.Kind = ""
+				return r
+			}(),
+			wantForProv:  `type example.Parameters struct{Actions []example.ActionsParameters "json:\"actions,omitempty\" tf:\"actions,omitempty\""; Trigger *string "json:\"trigger,omitempty\" tf:\"trigger,omitempty\""}`,
+			nestedLookup: "ActionsParameters",
+			wantNested:   `type example.ActionsParameters struct{DisplayName *string "json:\"displayName,omitempty\" tf:\"display_name,omitempty\""; ID *string "json:\"id,omitempty\" tf:\"id,omitempty\""}`,
+		},
+		"RequiredIdentifierStillOmitsOmitEmpty": {
+			reason: "A required identifier field is genuinely required in the CRD schema and must keep the no-omitempty json tag.",
+			cfg: func() *config.Resource {
+				r := config.DefaultResource("test_resource", &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"name": {
+							Type:     schema.TypeString,
+							Required: true,
+						},
+					},
+				}, nil, nil)
+				r.Kind = ""
+				r.ExternalName = config.TemplatedStringAsIdentifier("name", "{{ .parameters.name }}")
+				return r
+			}(),
+			wantForProv: `type example.Parameters struct{Name *string "json:\"name\" tf:\"name,omitempty\""}`,
+		},
+	}
+	for n, tc := range cases {
+		t.Run(n, func(t *testing.T) {
+			pkg := types.NewPackage("example", "")
+			builder := NewBuilder(pkg, CRDScopeCluster)
+			g, err := builder.Build(tc.cfg)
+			if err != nil {
+				t.Fatalf("%s\nBuild(...): unexpected error: %v", tc.reason, err)
+			}
+			if diff := cmp.Diff(tc.wantForProv, g.ForProviderType.Obj().String()); diff != "" {
+				t.Errorf("%s\nBuild(...): -want forProvider, +got forProvider:\n%s", tc.reason, diff)
+			}
+			if tc.nestedLookup != "" {
+				obj := pkg.Scope().Lookup(tc.nestedLookup)
+				if obj == nil {
+					t.Fatalf("%s\nBuild(...): nested type %q not found in package scope", tc.reason, tc.nestedLookup)
+				}
+				named, ok := obj.Type().(*types.Named)
+				if !ok {
+					t.Fatalf("%s\nBuild(...): %q is not a named type", tc.reason, tc.nestedLookup)
+				}
+				if diff := cmp.Diff(tc.wantNested, named.Obj().String()); diff != "" {
+					t.Errorf("%s\nBuild(...): -want %s, +got %s:\n%s", tc.reason, tc.nestedLookup, tc.nestedLookup, diff)
+				}
 			}
 		})
 	}

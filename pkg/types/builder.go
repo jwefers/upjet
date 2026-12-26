@@ -18,6 +18,7 @@ import (
 	"github.com/crossplane/upjet/v2/pkg/config"
 	"github.com/crossplane/upjet/v2/pkg/schema/traverser"
 	conversiontfjson "github.com/crossplane/upjet/v2/pkg/types/conversion/tfjson"
+	"github.com/crossplane/upjet/v2/pkg/types/structtag"
 )
 
 const (
@@ -426,17 +427,41 @@ func (r *resource) addParameterField(f *Field, field *types.Var) {
 	}
 
 	// Note(lsviben): Only fields which are not also initProvider fields should have a required kubebuilder comment.
-	f.Comment.KubebuilderOptions.Required = ptr.To(requiredBySchema && !f.isInit())
+	requiredInCRD := requiredBySchema && !f.isInit()
+	f.Comment.KubebuilderOptions.Required = ptr.To(requiredInCRD)
 
-	// For removing omitempty tag from json tag, we are just checking if the field is required by the schema.
-	if requiredBySchema {
+	// For removing omitempty tag from json tag, we are only checking if the
+	// field is required in the CRD schema, i.e. it also gets the required
+	// kubebuilder marker. A field that is required by the Terraform schema but
+	// Optional in the CRD, e.g. a nested required field, would otherwise
+	// serialize its unset value as an explicit null, which the API server
+	// rejects on server-side apply with "must be of type string".
+	if requiredInCRD {
 		// Required fields should not have omitempty tag in json tag.
-		r.paramTags = append(r.paramTags, fmt.Sprintf("%s %s", f.JSONTag.NoOmit(), f.TFTag))
+		r.paramTags = append(r.paramTags, fmt.Sprintf("%s %s", f.JSONTag.NoOmit(), tfTag(f)))
 	} else {
-		r.paramTags = append(r.paramTags, fmt.Sprintf("%s %s", f.JSONTag, f.TFTag))
+		r.paramTags = append(r.paramTags, fmt.Sprintf("%s %s", f.JSONTag, tfTag(f)))
 	}
 
 	r.paramFields = append(r.paramFields, field)
+}
+
+// tfTag returns the Terraform serialization tag of the field. Collection
+// fields keep empty values instead of omitting them, so that an empty
+// list/set/map declared in the spec reaches the Terraform configuration as
+// [] / {} rather than "not configured". A nil collection marshals to null,
+// which Terraform reads as unset just like a missing key, so the unset/empty
+// distinction is preserved. The json tag is deliberately left alone: without
+// its omitempty, nil collections would serialize as explicit nulls that the
+// API server rejects on server-side apply.
+func tfTag(f *Field) *structtag.Value {
+	switch f.Schema.Type { //nolint:exhaustive // only the collection types have an empty value to keep
+	case schema.TypeList, schema.TypeSet, schema.TypeMap:
+		if f.TFTag.Omit() == structtag.OmitEmpty {
+			return f.TFTag.NoOmit()
+		}
+	}
+	return f.TFTag
 }
 
 func (r *resource) addInitField(f *Field, field *types.Var, g *Builder, typeNames *types.TypeName, o config.TagOverrides) {
@@ -445,7 +470,7 @@ func (r *resource) addInitField(f *Field, field *types.Var, g *Builder, typeName
 		return
 	}
 
-	r.initTags = append(r.initTags, fmt.Sprintf("%s %s", f.JSONTag.OverrideFrom(o.JSONTag), f.TFTag.OverrideFrom(o.TFTag)))
+	r.initTags = append(r.initTags, fmt.Sprintf("%s %s", f.JSONTag.OverrideFrom(o.JSONTag), tfTag(f).OverrideFrom(o.TFTag)))
 
 	// If the field is a nested type, we need to add it as the init type.
 	if f.InitType != nil {
