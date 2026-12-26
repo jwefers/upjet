@@ -240,7 +240,7 @@ func storeSensitiveData(ctx context.Context, client SecretClient, tfPath, jsonPa
 					return errors.Wrapf(err, errFmtCannotGetSecretValue, ref)
 				}
 
-				expandedTFPath, _ := expandWildcardTFPath(tfPath, expandedJSONPath)
+				expandedTFPath := expandWildcardTFPath(tfPath, expandedJSONPath)
 
 				for key, value := range data {
 					fp := fmt.Sprintf("%s[%s]", expandedTFPath, key)
@@ -309,7 +309,7 @@ func storeSensitiveData(ctx context.Context, client SecretClient, tfPath, jsonPa
 // tfPath: "options[*].configuration"
 // expandedJSONPath: "spec.forProvider.options[0].configurationSecretRef"
 // => "options[0].configuration"
-func expandWildcardTFPath(tfPath, expandedJSONPath string) (string, error) {
+func expandWildcardTFPath(tfPath, expandedJSONPath string) string {
 	segs := strings.Split(tfPath, ".")
 	// match "options[*]"
 	reWildcard := regexp.MustCompile(`^([A-Za-z0-9_-]+)\[\*\]$`)
@@ -333,7 +333,7 @@ func expandWildcardTFPath(tfPath, expandedJSONPath string) (string, error) {
 		}
 		out = append(out, fmt.Sprintf("%s[%s]", field, mi[1]))
 	}
-	return strings.Join(out, "."), nil
+	return strings.Join(out, ".")
 }
 
 // GetSensitiveObservation will return sensitive information as terraform state
