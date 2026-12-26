@@ -371,6 +371,14 @@ func (f *Field) AddToResource(g *Builder, r *resource, typeNames *TypeNames, opt
 		f.TFTag = f.Comment.UpjetOptions.FieldTFTag
 	}
 
+	// A field the external API never accepts is turned into an observation-only
+	// field before the parameter split below, so that it is neither generated
+	// into forProvider nor initProvider and cannot be late-initialized. The
+	// observation field added above is unaffected.
+	if opt.ObservationOnly {
+		f.Schema = &schema.Schema{Type: f.Schema.Type, Computed: true, Elem: f.Schema.Elem}
+	}
+
 	// Note(turkenh): We want atProvider to be a superset of forProvider, so
 	// we always add the field as an observation field and then add it as a
 	// parameter field if it's not an observation (only) field, i.e. parameter.

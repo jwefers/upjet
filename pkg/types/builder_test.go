@@ -1050,6 +1050,59 @@ func TestBuild(t *testing.T) {
 	}
 }
 
+func TestBuildObservationOnlyField(t *testing.T) {
+	cases := map[string]struct {
+		reason          string
+		cfg             func() *config.Resource
+		wantForProvide  string
+		wantInitProvide string
+		wantAtProvider  string
+	}{
+		"ObservationOnlyField": {
+			reason: "A field configured observation-only is generated into status.atProvider only, so that it can never be declared in the spec or reach a write payload.",
+			cfg: func() *config.Resource {
+				r := config.DefaultResource("test_resource", &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"name": {
+							Type:     schema.TypeString,
+							Optional: true,
+						},
+						"remove": {
+							Type:     schema.TypeBool,
+							Optional: true,
+							Computed: true,
+						},
+					},
+				}, nil, nil)
+				r.Kind = ""
+				r.SchemaElementOptions.SetObservationOnly("remove")
+				return r
+			},
+			wantForProvide:  `type example.Parameters struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+			wantInitProvide: `type example.InitParameters struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+			wantAtProvider:  `type example.Observation struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""; Remove *bool "json:\"remove,omitempty\" tf:\"remove,omitempty\""}`,
+		},
+	}
+	for n, tc := range cases {
+		t.Run(n, func(t *testing.T) {
+			builder := NewBuilder(types.NewPackage("example", ""), CRDScopeCluster)
+			g, err := builder.Build(tc.cfg())
+			if err != nil {
+				t.Fatalf("%s\nBuild(...): unexpected error: %v", tc.reason, err)
+			}
+			if diff := cmp.Diff(tc.wantForProvide, g.ForProviderType.Obj().String()); diff != "" {
+				t.Errorf("%s\nBuild(...): -want forProvider, +got forProvider:\n%s", tc.reason, diff)
+			}
+			if diff := cmp.Diff(tc.wantInitProvide, g.InitProviderType.Obj().String()); diff != "" {
+				t.Errorf("%s\nBuild(...): -want initProvider, +got initProvider:\n%s", tc.reason, diff)
+			}
+			if diff := cmp.Diff(tc.wantAtProvider, g.AtProviderType.Obj().String()); diff != "" {
+				t.Errorf("%s\nBuild(...): -want atProvider, +got atProvider:\n%s", tc.reason, diff)
+			}
+		})
+	}
+}
+
 func TestBuildFieldTypeOverride(t *testing.T) {
 	type want struct {
 		forProvider  string
