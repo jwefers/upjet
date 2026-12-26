@@ -1217,6 +1217,130 @@ func TestBuildObservationOnlyField(t *testing.T) {
 	}
 }
 
+func TestBuildWriteOnlyField(t *testing.T) {
+	cases := map[string]struct {
+		reason          string
+		cfg             func() *config.Resource
+		wantForProvide  string
+		wantInitProvide string
+		wantAtProvider  string
+	}{
+		"WriteOnlyField": {
+			reason: "A Terraform WriteOnly input is generated into the spec, but not into status.atProvider, because the Terraform state can never hold its value.",
+			cfg: func() *config.Resource {
+				r := config.DefaultResource("test_resource", &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"name": {
+							Type:     schema.TypeString,
+							Optional: true,
+						},
+						"token": {
+							Type:      schema.TypeString,
+							Optional:  true,
+							WriteOnly: true,
+						},
+					},
+				}, nil, nil)
+				r.Kind = ""
+				return r
+			},
+			wantForProvide:  `type example.Parameters struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""; Token *string "json:\"token,omitempty\" tf:\"token,omitempty\""}`,
+			wantInitProvide: `type example.InitParameters struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""; Token *string "json:\"token,omitempty\" tf:\"token,omitempty\""}`,
+			wantAtProvider:  `type example.Observation struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+		},
+		"WriteOnlySensitiveField": {
+			reason: "A sensitive Terraform WriteOnly input is generated as a secret reference in the spec, and not into status.atProvider.",
+			cfg: func() *config.Resource {
+				r := config.DefaultResource("test_resource", &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"name": {
+							Type:     schema.TypeString,
+							Optional: true,
+						},
+						"secret_wo": {
+							Type:      schema.TypeString,
+							Optional:  true,
+							Sensitive: true,
+							WriteOnly: true,
+						},
+					},
+				}, nil, nil)
+				r.Kind = ""
+				return r
+			},
+			wantForProvide:  `type example.Parameters struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""; SecretWoSecretRef *github.com/crossplane/crossplane/apis/v2/core/v2.SecretKeySelector "json:\"secretWoSecretRef,omitempty\" tf:\"-\""}`,
+			wantInitProvide: `type example.InitParameters struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""; SecretWoSecretRef *github.com/crossplane/crossplane/apis/v2/core/v2.SecretKeySelector "json:\"secretWoSecretRef,omitempty\" tf:\"-\""}`,
+			wantAtProvider:  `type example.Observation struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+		},
+		"ConfiguredWriteOnlyField": {
+			reason: "A field configured write-only, for an input the external API accepts but never returns, is generated into the spec only, mirroring the Terraform WriteOnly handling.",
+			cfg: func() *config.Resource {
+				r := config.DefaultResource("test_resource", &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"name": {
+							Type:     schema.TypeString,
+							Optional: true,
+						},
+						"domain": {
+							Type:     schema.TypeString,
+							Optional: true,
+						},
+					},
+				}, nil, nil)
+				r.Kind = ""
+				r.SchemaElementOptions.SetWriteOnly("domain")
+				return r
+			},
+			wantForProvide:  `type example.Parameters struct{Domain *string "json:\"domain,omitempty\" tf:\"domain,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+			wantInitProvide: `type example.InitParameters struct{Domain *string "json:\"domain,omitempty\" tf:\"domain,omitempty\""; Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+			wantAtProvider:  `type example.Observation struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+		},
+		"ObservationOnlyTakesPrecedence": {
+			reason: "Setting WriteOnly together with ObservationOnly on the same element is contradictory; ObservationOnly takes precedence and the field stays observable.",
+			cfg: func() *config.Resource {
+				r := config.DefaultResource("test_resource", &schema.Resource{
+					Schema: map[string]*schema.Schema{
+						"name": {
+							Type:     schema.TypeString,
+							Optional: true,
+						},
+						"weird": {
+							Type:     schema.TypeBool,
+							Optional: true,
+							Computed: true,
+						},
+					},
+				}, nil, nil)
+				r.Kind = ""
+				r.SchemaElementOptions.SetObservationOnly("weird")
+				r.SchemaElementOptions.SetWriteOnly("weird")
+				return r
+			},
+			wantForProvide:  `type example.Parameters struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+			wantInitProvide: `type example.InitParameters struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""}`,
+			wantAtProvider:  `type example.Observation struct{Name *string "json:\"name,omitempty\" tf:\"name,omitempty\""; Weird *bool "json:\"weird,omitempty\" tf:\"weird,omitempty\""}`,
+		},
+	}
+	for n, tc := range cases {
+		t.Run(n, func(t *testing.T) {
+			builder := NewBuilder(types.NewPackage("example", ""), CRDScopeCluster)
+			g, err := builder.Build(tc.cfg())
+			if err != nil {
+				t.Fatalf("%s\nBuild(...): unexpected error: %v", tc.reason, err)
+			}
+			if diff := cmp.Diff(tc.wantForProvide, g.ForProviderType.Obj().String()); diff != "" {
+				t.Errorf("%s\nBuild(...): -want forProvider, +got forProvider:\n%s", tc.reason, diff)
+			}
+			if diff := cmp.Diff(tc.wantInitProvide, g.InitProviderType.Obj().String()); diff != "" {
+				t.Errorf("%s\nBuild(...): -want initProvider, +got initProvider:\n%s", tc.reason, diff)
+			}
+			if diff := cmp.Diff(tc.wantAtProvider, g.AtProviderType.Obj().String()); diff != "" {
+				t.Errorf("%s\nBuild(...): -want atProvider, +got atProvider:\n%s", tc.reason, diff)
+			}
+		})
+	}
+}
+
 func TestBuildCollectionParameterTagsKeepEmpty(t *testing.T) {
 	c := &config.Resource{
 		TerraformResource: &schema.Resource{
