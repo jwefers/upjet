@@ -22,6 +22,7 @@ func TestOptionsString(t *testing.T) {
 		minimum    *int
 		maximum    *int
 		defaultVal *string
+		enum       []string
 	}
 	type want struct {
 		out string
@@ -68,6 +69,17 @@ func TestOptionsString(t *testing.T) {
 `,
 			},
 		},
+		"OptionalWithEnum": {
+			args: args{
+				required: &optional,
+				enum:     []string{"access_token", "rfc9068_profile"},
+			},
+			want: want{
+				out: `+kubebuilder:validation:Optional
++kubebuilder:validation:Enum=access_token;rfc9068_profile
+`,
+			},
+		},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -76,6 +88,7 @@ func TestOptionsString(t *testing.T) {
 				Minimum:  tc.minimum,
 				Maximum:  tc.maximum,
 				Default:  tc.defaultVal,
+				Enum:     tc.enum,
 			}
 			got := o.String()
 			if diff := cmp.Diff(tc.want.out, got); diff != "" {
@@ -239,6 +252,25 @@ func TestOptionsOverrideFrom(t *testing.T) {
 				},
 			},
 		},
+		"OverrideEnumOnly": {
+			reason: "OverrideFrom should override only the Enum field when only that is set in override.",
+			args: args{
+				o: &Options{
+					Required: &trueVal,
+					Minimum:  &min1,
+				},
+				opt: &Options{
+					Enum: []string{"a", "b"},
+				},
+			},
+			want: want{
+				result: Options{
+					Required: &trueVal,
+					Minimum:  &min1,
+					Enum:     []string{"a", "b"},
+				},
+			},
+		},
 		"OverrideAllFields": {
 			reason: "OverrideFrom should override all fields when all are set in override.",
 			args: args{
@@ -306,6 +338,11 @@ func TestOptionsOverrideFrom(t *testing.T) {
 			if tc.o.Minimum != nil && got.Minimum != nil && tc.opt != nil && tc.opt.Minimum == nil {
 				if tc.o.Minimum == got.Minimum {
 					t.Errorf("OverrideFrom should return deep copy: Minimum pointer is shared")
+				}
+			}
+			if len(tc.o.Enum) > 0 && (tc.opt == nil || tc.opt.Enum == nil) && len(got.Enum) > 0 {
+				if &tc.o.Enum[0] == &got.Enum[0] {
+					t.Errorf("OverrideFrom should return deep copy: Enum slice is shared")
 				}
 			}
 		})
