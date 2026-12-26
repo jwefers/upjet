@@ -6,6 +6,7 @@ package kubebuilder
 
 import (
 	"fmt"
+	"strings"
 
 	"k8s.io/utils/ptr"
 )
@@ -31,6 +32,10 @@ type Options struct {
 	// marker. Please note that you will need to include the quotes when setting
 	// Default as needed, e.g., `"10"`.
 	Default *string
+	// Enum generates the
+	// +kubebuilder:validation:Enum=<val1>;<val2>;...
+	// marker, restricting the field to the listed values.
+	Enum []string
 }
 
 func (o *Options) setFrom(opt *Options) {
@@ -45,6 +50,9 @@ func (o *Options) setFrom(opt *Options) {
 	}
 	if opt.Default != nil {
 		o.Default = ptr.To(*opt.Default)
+	}
+	if opt.Enum != nil {
+		o.Enum = append([]string(nil), opt.Enum...)
 	}
 }
 
@@ -82,6 +90,9 @@ func (o *Options) String() string {
 	}
 	if o.Default != nil {
 		m += fmt.Sprintf("+kubebuilder:default:=%s\n", *o.Default)
+	}
+	if len(o.Enum) > 0 {
+		m += fmt.Sprintf("+kubebuilder:validation:Enum=%s\n", strings.Join(o.Enum, ";"))
 	}
 
 	return m

@@ -410,6 +410,13 @@ func (f *Field) AddToResource(g *Builder, r *resource, typeNames *TypeNames, opt
 	if f.isInit() {
 		f.Comment.KubebuilderOptions.Required = ptr.To(false)
 	}
+	// If the schema element carries kubebuilder option overrides, e.g. an
+	// Enum for an attribute with a closed value set, apply them to the
+	// forProvider field; the initProvider counterpart below inherits them
+	// from the same base.
+	if opt.KubebuilderOptions != nil {
+		f.Comment.KubebuilderOptions = f.Comment.KubebuilderOptions.OverrideFrom(opt.KubebuilderOptions)
+	}
 	g.comments.AddFieldComment(typeNames.ParameterTypeName, f.FieldNameCamel, f.Comment.Build())
 
 	// initProvider and observation fields are always optional.
@@ -440,6 +447,9 @@ func (f *Field) AddToResource(g *Builder, r *resource, typeNames *TypeNames, opt
 			f.Comment.ServerSideApplyOptions.ListMapKey = nil
 		}
 		f.Comment.KubebuilderOptions.Default = nil
+		// status.atProvider must not be value-restricted, so that values
+		// reported by the external API always fit in the observation.
+		f.Comment.KubebuilderOptions.Enum = nil
 		g.comments.AddFieldComment(typeNames.ObservationTypeName, f.FieldNameCamel, f.Comment.Build())
 	}
 }
