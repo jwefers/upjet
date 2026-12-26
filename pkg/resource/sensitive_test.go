@@ -548,8 +548,11 @@ func TestGetSensitiveParameters(t *testing.T) {
 			want: want{
 				out: map[string]any{
 					"some_other_key": "some_other_value",
-					"admin_password": "",
 				},
+				err: errors.Wrapf(kerrors.NewNotFound(v1.Resource("secret"), "admin-password"), errFmtCannotGetSecretValue, &xpv2.SecretKeySelector{
+					SecretReference: xpv2.SecretReference{Name: "admin-password", Namespace: "crossplane-system"},
+					Key:             "pass",
+				}),
 			},
 		},
 		"SingleNoWildcardWithSlice": {
@@ -878,6 +881,9 @@ func TestGetSensitiveParameters(t *testing.T) {
 				from: &fakeManaged{
 					Unstructured: &unstructured.Unstructured{
 						Object: map[string]any{
+							"metadata": map[string]any{
+								"deletionTimestamp": "2026-01-01T00:00:00Z",
+							},
 							"spec": map[string]any{
 								"initProvider": map[string]any{
 									"adminPasswordSecretRef": map[string]any{
