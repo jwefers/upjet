@@ -66,10 +66,14 @@ func ctyPathString(p cty.Path) string {
 			}
 			b.WriteString(st.Name)
 		case cty.IndexStep:
+			if !st.Key.IsKnown() || st.Key.IsNull() {
+				b.WriteString("[*]")
+				continue
+			}
 			switch {
-			case st.Key.Type() == cty.String && st.Key.IsKnown() && !st.Key.IsNull():
+			case st.Key.Type() == cty.String:
 				fmt.Fprintf(&b, "[%q]", st.Key.AsString())
-			case st.Key.Type() == cty.Number && st.Key.IsKnown() && !st.Key.IsNull():
+			case st.Key.Type() == cty.Number:
 				f, _ := st.Key.AsBigFloat().Int64()
 				fmt.Fprintf(&b, "[%d]", f)
 			default:
