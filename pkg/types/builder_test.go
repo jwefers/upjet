@@ -1251,7 +1251,10 @@ func TestBuildNestedRequiredFieldTags(t *testing.T) {
 				r.Kind = ""
 				return r
 			}(),
-			wantForProv:  `type example.Parameters struct{Actions []example.ActionsParameters "json:\"actions,omitempty\" tf:\"actions,omitempty\""; Trigger *string "json:\"trigger,omitempty\" tf:\"trigger,omitempty\""}`,
+			// The tf tag of the actions list carries no omitempty: collection
+			// tf tags must marshal an empty list explicitly so it reaches the
+			// Terraform diff. The json tag keeps omitempty.
+			wantForProv:  `type example.Parameters struct{Actions []example.ActionsParameters "json:\"actions,omitempty\" tf:\"actions\""; Trigger *string "json:\"trigger,omitempty\" tf:\"trigger,omitempty\""}`,
 			nestedLookup: "ActionsParameters",
 			wantNested:   `type example.ActionsParameters struct{DisplayName *string "json:\"displayName,omitempty\" tf:\"display_name,omitempty\""; ID *string "json:\"id,omitempty\" tf:\"id,omitempty\""}`,
 		},
