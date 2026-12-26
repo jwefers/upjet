@@ -31,6 +31,7 @@ import (
 	"github.com/crossplane/upjet/v2/pkg/resource"
 	"github.com/crossplane/upjet/v2/pkg/resource/json"
 	"github.com/crossplane/upjet/v2/pkg/terraform"
+	tferrors "github.com/crossplane/upjet/v2/pkg/terraform/errors"
 )
 
 type TerraformPluginSDKConnector struct {
@@ -736,7 +737,7 @@ func (n *terraformPluginSDKExternal) Create(ctx context.Context, mg xpresource.M
 		if !n.opTracker.HasState() { // we do not expect a previous state here but just being defensive
 			n.opTracker.SetTfState(newState)
 		}
-		return managed.ExternalCreation{}, errors.Errorf("failed to create the resource: %v", diag)
+		return managed.ExternalCreation{}, tferrors.PluginSDKDiagnosticsError("failed to create the resource", diag)
 	}
 
 	if newState == nil || newState.ID == "" {
@@ -822,7 +823,7 @@ func (n *terraformPluginSDKExternal) Update(ctx context.Context, mg xpresource.M
 	newState, diag := n.resourceSchema.Apply(ctx, n.opTracker.GetTfState(), n.instanceDiff, n.ts.Meta)
 	metrics.ExternalAPITime.WithLabelValues("update").Observe(time.Since(start).Seconds())
 	if diag != nil && diag.HasError() {
-		return managed.ExternalUpdate{}, errors.Errorf("failed to update the resource: %v", diag)
+		return managed.ExternalUpdate{}, tferrors.PluginSDKDiagnosticsError("failed to update the resource", diag)
 	}
 	n.opTracker.SetTfState(newState)
 
@@ -863,7 +864,7 @@ func (n *terraformPluginSDKExternal) Delete(ctx context.Context, _ xpresource.Ma
 	newState, diag := n.resourceSchema.Apply(ctx, n.opTracker.GetTfState(), n.instanceDiff, n.ts.Meta)
 	metrics.ExternalAPITime.WithLabelValues("delete").Observe(time.Since(start).Seconds())
 	if diag != nil && diag.HasError() {
-		return managed.ExternalDelete{}, errors.Errorf("failed to delete the resource: %v", diag)
+		return managed.ExternalDelete{}, tferrors.PluginSDKDiagnosticsError("failed to delete the resource", diag)
 	}
 	n.opTracker.SetTfState(newState)
 	// mark the resource as logically deleted if the TF call clears the state
