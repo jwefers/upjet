@@ -161,6 +161,7 @@ func GetSensitiveParameters(ctx context.Context, client SecretClient, from resou
 	if len(mapping) == 0 {
 		return nil
 	}
+	deleting := from.GetDeletionTimestamp() != nil
 
 	pavedJSON, err := fieldpath.PaveObject(from)
 	if err != nil {
@@ -185,7 +186,7 @@ func GetSensitiveParameters(ctx context.Context, client SecretClient, from resou
 		// spec.forProvider secret references override the spec.initProvider
 		// references.
 		for _, p := range prefixes {
-			if err := storeSensitiveData(ctx, client, tfPath, p+jp, pavedTF, pavedJSON, mapping, from.GetNamespace()); err != nil {
+			if err := storeSensitiveData(ctx, client, tfPath, p+jp, pavedTF, pavedJSON, mapping, from.GetNamespace(), deleting); err != nil {
 				return err
 			}
 		}
@@ -194,7 +195,7 @@ func GetSensitiveParameters(ctx context.Context, client SecretClient, from resou
 	return nil
 }
 
-func storeSensitiveData(ctx context.Context, client SecretClient, tfPath, jsonPath string, pavedTF, pavedJSON *fieldpath.Paved, mapping map[string]string, mrNamespace string) error { //nolint:gocyclo // for better readability and not to split the logic
+func storeSensitiveData(ctx context.Context, client SecretClient, tfPath, jsonPath string, pavedTF, pavedJSON *fieldpath.Paved, mapping map[string]string, mrNamespace string, deleting bool) error { //nolint:gocyclo // for better readability and not to split the logic
 	jsonPathSet, err := pavedJSON.ExpandWildcards(jsonPath)
 	if err != nil {
 		return errors.Wrapf(err, "cannot expand wildcard for xp resource")
@@ -235,7 +236,7 @@ func storeSensitiveData(ctx context.Context, client SecretClient, tfPath, jsonPa
 				// We don't want to fail if the secret is not found. Otherwise, we won't be able to delete the
 				// resource if secret is deleted before. This is quite expected when both secret and resource
 				// got deleted in parallel.
-				if resource.IgnoreNotFound(err) != nil {
+				if resource.IgnoreNotFound(err) != nil || (err != nil && !deleting) {
 					return errors.Wrapf(err, errFmtCannotGetSecretValue, ref)
 				}
 
@@ -261,7 +262,7 @@ func storeSensitiveData(ctx context.Context, client SecretClient, tfPath, jsonPa
 				sel.Namespace = mrNamespace
 			}
 			sensitive, err = client.GetSecretValue(ctx, *sel)
-			if resource.IgnoreNotFound(err) != nil {
+			if resource.IgnoreNotFound(err) != nil || (err != nil && !deleting) {
 				return errors.Wrapf(err, errFmtCannotGetSecretValue, sel)
 			}
 			if err := setSensitiveParametersWithPaved(pavedTF, expandedJSONPath, tfPath, mapping, string(sensitive)); err != nil {
@@ -281,7 +282,7 @@ func storeSensitiveData(ctx context.Context, client SecretClient, tfPath, jsonPa
 					s.Namespace = mrNamespace
 				}
 				sensitive, err = client.GetSecretValue(ctx, s)
-				if resource.IgnoreNotFound(err) != nil {
+				if resource.IgnoreNotFound(err) != nil || (err != nil && !deleting) {
 					return errors.Wrapf(err, errFmtCannotGetSecretValue, sel)
 				}
 
