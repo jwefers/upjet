@@ -28,6 +28,8 @@ const (
 	errFmtInvalidSSAConfiguration = "invalid server-side apply merge strategy configuration: Field schema for %q is of type %q and the specified configuration must only set %q"
 	errFmtUnsupportedSSAField     = "cannot configure the server-side apply merge strategy for %q: Configuration can only be specified for lists, sets or maps"
 	errFmtMissingListMapKeys      = "server-side apply merge strategy configuration for %q belongs to a list of type map but list map keys configuration is missing"
+
+	errFmtUnsupportedSensitiveFieldType = `got type %q for field %q, only types "string", "*string", []string, []*string, "map[string]string" and "map[string]*string" supported as sensitive`
 )
 
 var parentheses = regexp.MustCompile(`\(([^)]+)\)`)
@@ -283,6 +285,17 @@ func NewSensitiveField(g *Builder, cfg *config.Resource, r *resource, sch *schem
 	f.Sensitive = true
 
 	if IsObservation(f.Schema) {
+		// The values of a sensitive observation are read out of the terraform
+		// state into the connection secret by field path. That read takes a
+		// string, or one level of a collection below it, and does not recurse.
+		// Which value it is handed depends on the path the builder produced: a
+		// list, set or map of objects carries a wildcard and is read one element
+		// at a time, a map of primitives does not and is read as a whole. Reject
+		// the shapes whose strings sit past that point, rather than failing every
+		// Observe.
+		if sensitiveStringsUnreachable(f.FieldType, hasElementWildcard(f.TerraformPaths)) {
+			return nil, false, fmt.Errorf(errFmtUnsupportedSensitiveFieldType, f.FieldType.String(), f.FieldNameCamel)
+		}
 		cfg.Sensitive.AddFieldPath(traverser.FieldPathWithWildcard(f.TerraformPaths), "status.atProvider."+traverser.FieldPathWithWildcard(f.CRDPaths))
 		// Drop an observation field from schema if it is sensitive.
 		// Data will be stored in connection details secret
@@ -297,9 +310,8 @@ func NewSensitiveField(g *Builder, cfg *config.Resource, r *resource, sch *schem
 		cfg.Sensitive.AddFieldPath(traverser.FieldPathWithWildcard(f.TerraformPaths), traverser.FieldPathWithWildcard(f.CRDPaths)+sfx)
 	}
 	// todo(turkenh): do we need to support other field types as sensitive?
-	if f.FieldType.String() != "string" && f.FieldType.String() != "*string" && f.FieldType.String() != "[]string" &&
-		f.FieldType.String() != "[]*string" && f.FieldType.String() != "map[string]string" && f.FieldType.String() != "map[string]*string" {
-		return nil, false, fmt.Errorf(`got type %q for field %q, only types "string", "*string", []string, []*string, "map[string]string" and "map[string]*string" supported as sensitive`, f.FieldType.String(), f.FieldNameCamel)
+	if !isSensitiveCapableType(f.FieldType) {
+		return nil, false, fmt.Errorf(errFmtUnsupportedSensitiveFieldType, f.FieldType.String(), f.FieldNameCamel)
 	}
 	// Replace a parameter field with secretKeyRef if it is sensitive.
 	// If it is an observation field, it will be dropped.
@@ -337,6 +349,65 @@ func NewSensitiveField(g *Builder, cfg *config.Resource, r *resource, sch *schem
 	}
 
 	return f, false, nil
+}
+
+// isSensitiveCapableType reports whether values of t can be carried through a
+// Secret, whose keys hold strings.
+func isSensitiveCapableType(t types.Type) bool {
+	switch t.String() {
+	case "string", "*string", "[]string", "[]*string", "map[string]string", "map[string]*string":
+		return true
+	default:
+		return false
+	}
+}
+
+// hasElementWildcard reports whether the builder appended a wildcard to the
+// terraform path. It does so for a list, a set and a map whose elements are
+// objects, which means the sensitive extraction is handed one element of the
+// collection instead of the collection itself.
+func hasElementWildcard(tfPath []string) bool {
+	return len(tfPath) > 0 && tfPath[len(tfPath)-1] == traverser.FieldPathWildcard
+}
+
+// sensitiveStringsUnreachable reports whether a sensitive observation keeps its
+// strings deeper than the extraction into the connection secret can reach. The
+// extraction reads a string, or one level of a collection below the value it is
+// handed, and does not recurse. elementWise says whether it is handed an
+// element or the whole collection.
+func sensitiveStringsUnreachable(t types.Type, elementWise bool) bool {
+	if elementWise {
+		switch c := t.(type) {
+		case *types.Map:
+			t = c.Elem()
+		case *types.Slice:
+			t = c.Elem()
+		}
+	}
+	switch c := t.(type) {
+	case *types.Map:
+		return !isStringLeaf(c.Elem())
+	case *types.Slice:
+		return !isStringLeaf(c.Elem())
+	case *types.Named, *types.Struct:
+		// A generated object: the extraction reads its fields, and whether all of
+		// those are strings is not a question this guard answers. List-of-object
+		// observations have always been generated on that basis.
+		return false
+	default:
+		return !isStringLeaf(t)
+	}
+}
+
+// isStringLeaf reports whether t holds a single string, which is the only value
+// the sensitive extraction writes into a secret key.
+func isStringLeaf(t types.Type) bool {
+	switch t.String() {
+	case "string", "*string":
+		return true
+	default:
+		return false
+	}
 }
 
 // NewReferenceField returns a constructed reference Field object.
