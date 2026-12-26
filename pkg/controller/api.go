@@ -11,6 +11,7 @@ import (
 	xpv2 "github.com/crossplane/crossplane/apis/v2/core/v2"
 	"github.com/pkg/errors"
 	v1 "k8s.io/api/core/v1"
+	kerrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -68,7 +69,11 @@ func (a *APISecretClient) GetSecretValue(ctx context.Context, sel xpv2.SecretKey
 	if err != nil {
 		return nil, errors.Wrap(err, "cannot get secret data")
 	}
-	return d[sel.Key], err
+	value, ok := d[sel.Key]
+	if !ok {
+		return nil, kerrors.NewNotFound(schema.GroupResource{Resource: "secrets"}, sel.Name+"/"+sel.Key)
+	}
+	return value, nil
 }
 
 // APICallbacksOption represents a configurable option for the APICallbacks
