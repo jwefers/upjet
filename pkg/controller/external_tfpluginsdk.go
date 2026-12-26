@@ -23,6 +23,7 @@ import (
 	tf "github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/pkg/errors"
 	corev1 "k8s.io/api/core/v1"
+	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -109,6 +110,29 @@ func getJSONMap(mg xpresource.Managed) (map[string]any, error) {
 type Resource interface {
 	Apply(ctx context.Context, s *tf.InstanceState, d *tf.InstanceDiff, meta interface{}) (*tf.InstanceState, tfdiag.Diagnostics)
 	RefreshWithoutUpgrade(ctx context.Context, s *tf.InstanceState, meta interface{}) (*tf.InstanceState, tfdiag.Diagnostics)
+}
+
+// recoverIntoPanic recovers from a panic, if any, and converts it into an
+// error stored through err. Calls to this function must be deferred directly.
+//
+// A panic escaping a Terraform operation, e.g. from a Terraform provider
+// resource function, unwinds through the managed reconciler before its
+// create/update/delete bookkeeping runs. Most importantly for creates, the
+// external-create-pending annotation set before external.Create would remain
+// the newest create annotation, and the reconciler would then refuse to
+// proceed with the managed resource forever, without ever surfacing the
+// failure. Turning the panic into an error lets the reconciler persist
+// external-create-failed, report the error on the resource condition and
+// retry with backoff, while keeping the resource deletable.
+//
+// The async variants already recover panics this way, see panicHandler.
+func recoverIntoPanic(ctx context.Context, opName string, err *error) {
+	if r := recover(); r != nil {
+		for _, fn := range utilruntime.PanicHandlers {
+			fn(ctx, r)
+		}
+		*err = errors.Errorf("recovered from panic during %s: %v", opName, r)
+	}
 }
 
 type terraformPluginSDKExternal struct {
@@ -243,7 +267,8 @@ func (c *TerraformPluginSDKConnector) applyHCLParserToParam(sc *schema.Schema, p
 	return param
 }
 
-func (c *TerraformPluginSDKConnector) Connect(ctx context.Context, mg xpresource.Managed) (managed.ExternalClient, error) { //nolint:gocyclo
+func (c *TerraformPluginSDKConnector) Connect(ctx context.Context, mg xpresource.Managed) (ec managed.ExternalClient, err error) { //nolint:gocyclo
+	defer recoverIntoPanic(ctx, "connect", &err)
 	c.metricRecorder.ObserveReconcileDelay(mg.GetObjectKind().GroupVersionKind(), metrics.NameForManaged(mg))
 	logger := c.logger.WithValues("uid", mg.GetUID(), "name", mg.GetName(), "namespace", mg.GetNamespace(), "gvk", mg.GetObjectKind().GroupVersionKind().String())
 	logger.Debug("Connecting to the service provider")
@@ -539,8 +564,8 @@ func humanReadableDiff(instanceDiff *tf.InstanceDiff) string {
 	return strings.Join(lines, "\n")
 }
 
-func (n *terraformPluginSDKExternal) Observe(ctx context.Context, mg xpresource.Managed) (managed.ExternalObservation, error) { //nolint:gocyclo
-	var err error
+func (n *terraformPluginSDKExternal) Observe(ctx context.Context, mg xpresource.Managed) (o managed.ExternalObservation, err error) { //nolint:gocyclo
+	defer recoverIntoPanic(ctx, "observe", &err)
 	n.logger.Debug("Observing the external resource")
 
 	if meta.WasDeleted(mg) && n.opTracker.IsDeleted() {
@@ -701,7 +726,8 @@ func (n *terraformPluginSDKExternal) setExternalName(mg xpresource.Managed, stat
 	return oldName != newName, nil
 }
 
-func (n *terraformPluginSDKExternal) Create(ctx context.Context, mg xpresource.Managed) (managed.ExternalCreation, error) { //nolint:gocyclo // easier to follow as a unit
+func (n *terraformPluginSDKExternal) Create(ctx context.Context, mg xpresource.Managed) (cr managed.ExternalCreation, err error) { //nolint:gocyclo // easier to follow as a unit
+	defer recoverIntoPanic(ctx, "create", &err)
 	n.logger.Debug("Creating the external resource")
 	start := time.Now()
 	newState, diag := n.resourceSchema.Apply(ctx, n.opTracker.GetTfState(), n.instanceDiff, n.ts.Meta)
@@ -801,7 +827,8 @@ func (n *terraformPluginSDKExternal) assertNoForceNew() error {
 	return nil
 }
 
-func (n *terraformPluginSDKExternal) Update(ctx context.Context, mg xpresource.Managed) (managed.ExternalUpdate, error) { //nolint:gocyclo
+func (n *terraformPluginSDKExternal) Update(ctx context.Context, mg xpresource.Managed) (u managed.ExternalUpdate, err error) { //nolint:gocyclo
+	defer recoverIntoPanic(ctx, "update", &err)
 	if n.config.UpdateLoopPrevention != nil {
 		preventResult, err := n.config.UpdateLoopPrevention.UpdateLoopPreventionFunc(n.instanceDiff, mg)
 		if err != nil {
@@ -852,7 +879,8 @@ func (n *terraformPluginSDKExternal) Update(ctx context.Context, mg xpresource.M
 	return managed.ExternalUpdate{}, nil
 }
 
-func (n *terraformPluginSDKExternal) Delete(ctx context.Context, _ xpresource.Managed) (managed.ExternalDelete, error) {
+func (n *terraformPluginSDKExternal) Delete(ctx context.Context, _ xpresource.Managed) (d managed.ExternalDelete, err error) {
+	defer recoverIntoPanic(ctx, "delete", &err)
 	n.logger.Debug("Deleting the external resource")
 	if n.instanceDiff == nil {
 		n.instanceDiff = tf.NewInstanceDiff()
