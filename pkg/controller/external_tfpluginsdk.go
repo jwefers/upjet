@@ -613,15 +613,10 @@ func (n *terraformPluginSDKExternal) Observe(ctx context.Context, mg xpresource.
 	}
 
 	n.instanceDiff, err = n.getResourceDataDiff(mg.(resource.Terraformed), ctx, diffState, resourceExists)
-	policySet := sets.New[xpv2.ManagementAction](mg.(resource.Terraformed).GetManagementPolicies()...)
-	observeOnlyPolicy := sets.New(xpv2.ManagementActionObserve)
-	isObserveOnlyPolicy := policySet.Equal(observeOnlyPolicy)
-	if !isObserveOnlyPolicy || !n.isManagementPoliciesEnabled {
-		n.instanceDiff, err = n.getResourceDataDiff(mg.(resource.Terraformed), ctx, diffState, resourceExists)
-		if err != nil {
-			return managed.ExternalObservation{}, errors.Wrap(err, "cannot compute the instance diff")
-		}
+	if err != nil {
+		return managed.ExternalObservation{}, errors.Wrap(err, "cannot compute the instance diff")
 	}
+	policySet := sets.New[xpv2.ManagementAction](mg.(resource.Terraformed).GetManagementPolicies()...)
 	if n.instanceDiff == nil {
 		n.instanceDiff = tf.NewInstanceDiff()
 	}
