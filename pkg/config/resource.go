@@ -1252,6 +1252,22 @@ func (m SchemaElementOptions) SetInitProviderOverrides(el string, o *InitProvide
 	m[el].InitProviderOverrides = o
 }
 
+// SetObservationOnly sets the ObservationOnly for the specified key.
+// The key is a Terraform field path without the wildcard segments, like
+// a.b.c.
+func (m SchemaElementOptions) SetObservationOnly(el string) {
+	if m[el] == nil {
+		m[el] = &SchemaElementOption{}
+	}
+	m[el].ObservationOnly = true
+}
+
+// ObservationOnly returns true if the schema element at the specified path
+// should be generated into the observation only.
+func (m SchemaElementOptions) ObservationOnly(el string) bool {
+	return m[el] != nil && m[el].ObservationOnly
+}
+
 // TagOverrides can be used to override the generated struct tags in
 // the generated InitProvider, ForProvider or Observation APIs for
 // the Terraform schema element.
@@ -1306,4 +1322,11 @@ type SchemaElementOption struct {
 	// are never constrained, so that values reported by the external API
 	// always fit in the status.
 	KubebuilderOptions *kubebuilder.Options
+	// ObservationOnly is set to true if the field represented by a schema
+	// element is an input that the external API never accepts, e.g. a
+	// response-only property or a Terraform-side removal flag kept in state.
+	// Such a field is generated into status.atProvider only, so that it stays
+	// observable but can never be declared in spec or late-initialized, and
+	// therefore never reaches a write payload.
+	ObservationOnly bool
 }
