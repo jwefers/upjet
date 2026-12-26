@@ -449,7 +449,7 @@ func (r *resource) addParameterField(f *Field, field *types.Var) {
 // its omitempty, nil collections would serialize as explicit nulls that the
 // API server rejects on server-side apply.
 func tfTag(f *Field) *structtag.Value {
-	switch f.Schema.Type {
+	switch f.Schema.Type { //nolint:exhaustive // only the collection types have an empty value to keep
 	case schema.TypeList, schema.TypeSet, schema.TypeMap:
 		if f.TFTag.Omit() == structtag.OmitEmpty {
 			return f.TFTag.NoOmit()
