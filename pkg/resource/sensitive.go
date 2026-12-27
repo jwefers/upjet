@@ -226,6 +226,12 @@ func storeSensitiveData(ctx context.Context, client SecretClient, tfPath, jsonPa
 				if err = pavedJSON.GetValueInto(expandedJSONPath, ref); err != nil {
 					return errors.Wrapf(err, errFmtCannotGetSecretKeySelectorAsMap, expandedJSONPath)
 				}
+				// A reference without a secret name cannot resolve anything
+				// and is treated as not specified, see the SecretKeySelector
+				// case below.
+				if ref.Name == "" {
+					continue
+				}
 				// namespaced MRs have local secret references
 				// with secret name only, fill MR namespace.
 				// no-op for cluster-scoped MRs
@@ -255,6 +261,15 @@ func storeSensitiveData(ctx context.Context, client SecretClient, tfPath, jsonPa
 			if err = pavedJSON.GetValueInto(expandedJSONPath, sel); err != nil {
 				return errors.Wrapf(err, errFmtCannotGetSecretKeySelector, expandedJSONPath)
 			}
+			// A selector without a secret name is treated as not specified.
+			// Code generation for required secret references always renders
+			// an empty selector, e.g. {"name":"","key":""}, under
+			// spec.initProvider, and the resolution walk must continue to the
+			// overriding spec.forProvider reference instead of failing on the
+			// empty probe.
+			if sel.Name == "" {
+				continue
+			}
 			// namespaced MRs have local secret references
 			// with secret name only, fill MR namespace.
 			// no-op for cluster-scoped MRs
@@ -275,6 +290,13 @@ func storeSensitiveData(ctx context.Context, client SecretClient, tfPath, jsonPa
 			}
 			var sensitives []any
 			for _, s := range *sel {
+				// An empty list element is treated as not specified and
+				// resolved to an empty string to keep the Terraform list
+				// aligned with the referenced list, see above.
+				if s.Name == "" {
+					sensitives = append(sensitives, "")
+					continue
+				}
 				// namespaced MRs have local secret references
 				// with secret name only, fill MR namespace.
 				// no-op for cluster-scoped MRs
