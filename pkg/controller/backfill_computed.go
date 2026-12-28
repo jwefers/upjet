@@ -212,19 +212,10 @@ func copyMapShallow(m map[string]any) map[string]any {
 // representations, can be compared. Values of unsupported shapes fall back to
 // their default formatting, which only ever suppresses a back-fill.
 func canonValue(v any) string {
+	if s, ok := canonScalar(v); ok {
+		return s
+	}
 	switch value := v.(type) {
-	case nil:
-		return ""
-	case string:
-		return value
-	case bool:
-		return strconv.FormatBool(value)
-	case float64:
-		return strconv.FormatFloat(value, 'f', -1, 64)
-	case int:
-		return strconv.Itoa(value)
-	case int64:
-		return strconv.FormatInt(value, 10)
 	case []any:
 		parts := make([]string, len(value))
 		for i, e := range value {
@@ -243,5 +234,26 @@ func canonValue(v any) string {
 		return canonValue(value.List())
 	default:
 		return fmt.Sprintf("%v", value)
+	}
+}
+
+// canonScalar renders the scalar representations of a value, reporting
+// whether v is a scalar.
+func canonScalar(v any) (string, bool) {
+	switch value := v.(type) {
+	case nil:
+		return "", true
+	case string:
+		return value, true
+	case bool:
+		return strconv.FormatBool(value), true
+	case float64:
+		return strconv.FormatFloat(value, 'f', -1, 64), true
+	case int:
+		return strconv.Itoa(value), true
+	case int64:
+		return strconv.FormatInt(value, 10), true
+	default:
+		return "", false
 	}
 }
