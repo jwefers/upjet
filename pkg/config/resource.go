@@ -1268,6 +1268,22 @@ func (m SchemaElementOptions) ObservationOnly(el string) bool {
 	return m[el] != nil && m[el].ObservationOnly
 }
 
+// SetWriteOnly sets the WriteOnly for the specified key.
+// The key is a Terraform field path without the wildcard segments, like
+// a.b.c.
+func (m SchemaElementOptions) SetWriteOnly(el string) {
+	if m[el] == nil {
+		m[el] = &SchemaElementOption{}
+	}
+	m[el].WriteOnly = true
+}
+
+// WriteOnly returns true if the schema element at the specified path should
+// be treated as write-only.
+func (m SchemaElementOptions) WriteOnly(el string) bool {
+	return m[el] != nil && m[el].WriteOnly
+}
+
 // TagOverrides can be used to override the generated struct tags in
 // the generated InitProvider, ForProvider or Observation APIs for
 // the Terraform schema element.
@@ -1329,4 +1345,15 @@ type SchemaElementOption struct {
 	// observable but can never be declared in spec or late-initialized, and
 	// therefore never reaches a write payload.
 	ObservationOnly bool
+	// WriteOnly is set to true if the field represented by a schema element
+	// is an input that the external API accepts but never returns, and that
+	// the Terraform schema does not mark WriteOnly. It is the mirror of
+	// ObservationOnly: such a field is generated into spec only, never into
+	// status.atProvider, and its diff is ignored in the up-to-date
+	// comparison, so that a value that cannot round-trip through the API
+	// cannot force an update. Terraform WriteOnly elements are treated
+	// write-only without this option. Setting WriteOnly together with
+	// ObservationOnly on the same element is contradictory; ObservationOnly
+	// takes precedence.
+	WriteOnly bool
 }

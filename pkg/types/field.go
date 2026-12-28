@@ -489,6 +489,14 @@ func (f *Field) AddToResource(g *Builder, r *resource, typeNames *TypeNames, opt
 		f.Schema = &schema.Schema{Type: f.Schema.Type, Computed: true, Elem: f.Schema.Elem}
 	}
 
+	// Write-only fields carry values that flow from the spec to the external
+	// API only and never come back: Terraform marks them with Schema.WriteOnly,
+	// and SetWriteOnly declares inputs the API accepts but never returns. The
+	// Terraform state can never hold their values, so they are not generated
+	// into the observation. Sensitive fields are already excluded from the
+	// observation by the tf tag below; this covers the rest.
+	writeOnly := (f.Schema.WriteOnly || opt.WriteOnly) && !opt.ObservationOnly
+
 	// Note(turkenh): We want atProvider to be a superset of forProvider, so
 	// we always add the field as an observation field and then add it as a
 	// parameter field if it's not an observation (only) field, i.e. parameter.
@@ -502,7 +510,7 @@ func (f *Field) AddToResource(g *Builder, r *resource, typeNames *TypeNames, opt
 	// We typically set tf tag to "-" for sensitive fields which were replaced
 	// with secretKeyRefs, or for injected fields into the CRD schema,
 	// which do not exist in the Terraform schema.
-	if (!f.TFTag.AlwaysOmitted() || f.Injected) && !opt.AddToObservation {
+	if !writeOnly && (!f.TFTag.AlwaysOmitted() || f.Injected) && !opt.AddToObservation {
 		r.addObservationField(f, field)
 	}
 

@@ -113,6 +113,54 @@ type Resource interface {
 	RefreshWithoutUpgrade(ctx context.Context, s *tf.InstanceState, meta interface{}) (*tf.InstanceState, tfdiag.Diagnostics)
 }
 
+// isWriteOnlyDiffKey reports whether the given Terraform flatmap diff
+// attribute key addresses a write-only element: one marked WriteOnly in the
+// Terraform schema, or one the provider configured with
+// config.SchemaElementOptions.SetWriteOnly.
+func (n *terraformPluginSDKExternal) isWriteOnlyDiffKey(key string) bool {
+	return isWriteOnlyKey(n.config.TerraformResource.Schema, n.config.SchemaElementOptions, key)
+}
+
+// isUpToDateDiff reports whether the instance diff asks for no change the
+// external resource can converge to. It mirrors InstanceDiff.Empty() but
+// ignores the write-only elements, whose values are never observable: their
+// diff entries cannot be satisfied by any apply, so they must not make the
+// resource out of date on their own. The entries are kept in the diff itself,
+// so that applies triggered by other changes still deliver the configured
+// write-only values to the external API.
+func (n *terraformPluginSDKExternal) isUpToDateDiff(instanceDiff *tf.InstanceDiff) bool {
+	if instanceDiff == nil {
+		return true
+	}
+	if instanceDiff.Destroy || instanceDiff.DestroyTainted || instanceDiff.DestroyDeposed || len(instanceDiff.Identity) > 0 {
+		return false
+	}
+	for k, ad := range instanceDiff.Attributes {
+		if ad != nil && n.isWriteOnlyDiffKey(k) {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// stripWriteOnlyAttributes removes the values of the WriteOnly Terraform
+// schema elements from a Terraform instance state, reproducing the guarantee
+// the terraform-plugin-sdk gRPC provider layer gives for WriteOnly elements:
+// they are never in the state. The guarantee matters here because the
+// connector computes the diffs that drive the reconciliation below that gRPC
+// layer, from the states it keeps in the operation tracker.
+func (n *terraformPluginSDKExternal) stripWriteOnlyAttributes(s *tf.InstanceState) {
+	if s == nil {
+		return
+	}
+	for k := range s.Attributes {
+		if isWriteOnlyKey(n.config.TerraformResource.Schema, nil, k) {
+			delete(s.Attributes, k)
+		}
+	}
+}
+
 // recoverIntoPanic recovers from a panic, if any, and converts it into an
 // error stored through err. Calls to this function must be deferred directly.
 //
@@ -320,6 +368,10 @@ func (c *TerraformPluginSDKConnector) Connect(ctx context.Context, mg xpresource
 		if copyParams {
 			tfState = copyParameters(tfState, params)
 		}
+		// write-only values are never in the Terraform state, even though the
+		// observation, the sensitive parameters and the parameter copy above
+		// may have carried them into the reconstructed state
+		removeWriteOnlyValues(tfState, c.config.TerraformResource.Schema)
 
 		tfStateCtyValue, err := schema.JSONMapToStateValue(tfState, schemaBlock)
 		if err != nil {
@@ -582,6 +634,7 @@ func (n *terraformPluginSDKExternal) Observe(ctx context.Context, mg xpresource.
 		n.opTracker.ResetReconstructedTfState()
 		return managed.ExternalObservation{}, errors.Errorf("failed to observe the resource: %v", diag)
 	}
+	n.stripWriteOnlyAttributes(newState)
 	diffState := n.opTracker.GetTfState()
 	n.opTracker.SetTfState(newState) // TODO: missing RawConfig & RawPlan here...
 	resourceExists := newState != nil && newState.ID != ""
@@ -622,7 +675,9 @@ func (n *terraformPluginSDKExternal) Observe(ctx context.Context, mg xpresource.
 		n.instanceDiff = tf.NewInstanceDiff()
 	}
 
-	hasDiff := !n.instanceDiff.Empty()
+	// a diff that only carries write-only elements cannot be converged by
+	// any apply and does not make the resource out of date, see isUpToDateDiff
+	hasDiff := !n.isUpToDateDiff(n.instanceDiff)
 
 	if !resourceExists && mg.GetDeletionTimestamp() != nil {
 		gvk := mg.GetObjectKind().GroupVersionKind()
@@ -733,6 +788,7 @@ func (n *terraformPluginSDKExternal) Create(ctx context.Context, mg xpresource.M
 	start := time.Now()
 	newState, diag := n.resourceSchema.Apply(ctx, n.opTracker.GetTfState(), n.instanceDiff, n.ts.Meta)
 	metrics.ExternalAPITime.WithLabelValues("create").Observe(time.Since(start).Seconds())
+	n.stripWriteOnlyAttributes(newState)
 	if diag != nil && diag.HasError() {
 		// we need to store the Terraform state from the downstream create call if
 		// one is available even if the diagnostics has reported errors.
@@ -849,6 +905,7 @@ func (n *terraformPluginSDKExternal) Update(ctx context.Context, mg xpresource.M
 	start := time.Now()
 	newState, diag := n.resourceSchema.Apply(ctx, n.opTracker.GetTfState(), n.instanceDiff, n.ts.Meta)
 	metrics.ExternalAPITime.WithLabelValues("update").Observe(time.Since(start).Seconds())
+	n.stripWriteOnlyAttributes(newState)
 	if diag != nil && diag.HasError() {
 		return managed.ExternalUpdate{}, tferrors.PluginSDKDiagnosticsError("failed to update the resource", diag)
 	}
