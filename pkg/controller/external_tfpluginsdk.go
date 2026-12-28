@@ -528,7 +528,14 @@ func getTimeoutParameters(config *config.Resource) map[string]any { //nolint:goc
 }
 
 func (n *terraformPluginSDKExternal) getResourceDataDiff(tr resource.Terraformed, ctx context.Context, s *tf.InstanceState, resourceExists bool) (*tf.InstanceDiff, error) { //nolint:gocyclo
-	resourceConfig := tf.NewResourceConfigRaw(n.params)
+	// Terraform core back-fills the computed attributes an unset configuration
+	// would leave open from the prior state before it plans
+	// (objchange.ProposedNew). Set element hashes cover every schema
+	// attribute, so without that back-fill a computed attribute the external
+	// API stamps on its own keeps the state and the configured elements of a
+	// set hashing differently, and no diff would ever come out empty. See
+	// backfillComputedSetAttributes.
+	resourceConfig := tf.NewResourceConfigRaw(backfillComputedSetAttributes(n.params, n.config.TerraformResource.Schema, s))
 	instanceDiff, err := schema.InternalMap(n.config.TerraformResource.Schema).Diff(ctx, s, resourceConfig, n.config.TerraformResource.CustomizeDiff, n.ts.Meta, false)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get *terraform.InstanceDiff")
