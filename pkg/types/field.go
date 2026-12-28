@@ -406,7 +406,7 @@ func sensitiveSchemaUnreachable(s *schema.Schema, elementWise bool) bool {
 // at the depth extraction reads, and a list element is handed over whole,
 // failing the string read.
 func elementValuesUnreachable(s *schema.Schema) bool {
-	switch et := s.Elem.(type) { //nolint:exhaustive
+	switch et := s.Elem.(type) {
 	case *schema.Resource:
 		return objectFieldsUnreachable(et)
 	case *schema.Schema:
